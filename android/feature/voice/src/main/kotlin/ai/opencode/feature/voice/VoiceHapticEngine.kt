@@ -3,10 +3,12 @@ package ai.opencode.feature.voice
 import ai.opencode.core.dependencies.*
 import ai.opencode.core.log.AppLog
 import android.content.Context
+import android.os.Build
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import androidx.annotation.RequiresApi
 import android.provider.Settings
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
@@ -73,9 +75,20 @@ class VoiceHapticEngine(private val context: Context, private val clock: Clock =
         }
         if (amplitudes.all { it == 0 }) { vibrator.cancel(); return }
         val (timings, levels) = waveformSteps(amplitudes)
-        vibrator.vibrate(VibrationEffect.createWaveform(timings, levels, -1),
-            VibrationAttributes.Builder().setUsage(VibrationAttributes.USAGE_TOUCH).build())
+        val effect = VibrationEffect.createWaveform(timings, levels, -1)
+        // VibrationAttributes needs API 33; older devices play the same waveform without it.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            vibrateWithAttrs(effect)
+        } else {
+            vibrator.vibrate(effect)
+        }
     }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun vibrateWithAttrs(effect: VibrationEffect) {
+        vibrator.vibrate(effect, VibrationAttributes.Builder().setUsage(VibrationAttributes.USAGE_TOUCH).build())
+    }
+
     override fun cancel(kind: Kind) = synchronized(lock) {
         val now = clock.now()
         scheduled.removeAll { it.end <= now || it.kind == kind }

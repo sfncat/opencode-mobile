@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
+import android.os.Build
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -722,15 +723,27 @@ private object LinkPreviewLabGate {
             released.complete(Unit)
         } else {
             runCatching {
-                dependency(AppContext).applicationContext.registerReceiver(
-                    object : BroadcastReceiver() {
-                        override fun onReceive(context: Context, intent: Intent) {
-                            released.complete(Unit)
-                        }
-                    },
-                    IntentFilter(RELEASE),
-                    Context.RECEIVER_EXPORTED,
-                )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    dependency(AppContext).applicationContext.registerReceiver(
+                        object : BroadcastReceiver() {
+                            override fun onReceive(context: Context, intent: Intent) {
+                                released.complete(Unit)
+                            }
+                        },
+                        IntentFilter(RELEASE),
+                        Context.RECEIVER_EXPORTED,
+                    )
+                } else {
+                    // Older systems export a receiver by default.
+                    dependency(AppContext).applicationContext.registerReceiverLegacy(
+                        object : BroadcastReceiver() {
+                            override fun onReceive(context: Context, intent: Intent) {
+                                released.complete(Unit)
+                            }
+                        },
+                        RELEASE,
+                    )
+                }
             }.onFailure { released.complete(Unit) }
         }
     }

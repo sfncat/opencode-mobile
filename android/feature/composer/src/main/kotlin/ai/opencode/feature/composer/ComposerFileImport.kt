@@ -9,6 +9,7 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.net.Uri
 import android.provider.MediaStore
 import android.provider.OpenableColumns
@@ -140,7 +141,13 @@ object ComposerUriStaging {
             throw error
         }
         val declared = resolver.getType(source)?.takeIf { it != "application/octet-stream" }
-        val head = runCatching { destination.inputStream().use { it.readNBytes(4096) } }.getOrDefault(ByteArray(0))
+        val head = runCatching {
+            destination.inputStream().use { input ->
+                val buffer = ByteArray(4096)
+                val read = input.read(buffer)
+                if (read > 0) buffer.copyOf(read) else ByteArray(0)
+            }
+        }.getOrDefault(ByteArray(0))
         return ComposerStagedFile(
             id = id,
             name = fileName,
@@ -161,9 +168,17 @@ object ComposerPickers {
      * when the server takes uploads ([includesVideos]). Needs no storage permission.
      */
     fun photosIntent(maxItems: Int = AttachmentPickerButton.MAX_PHOTO_SELECTION, includesVideos: Boolean): Intent {
-        val intent = Intent(MediaStore.ACTION_PICK_IMAGES)
-        if (maxItems > 1) intent.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, maxItems)
-        if (!includesVideos) intent.type = "image/*"
+        // The photo picker needs API 33; older devices take the document picker instead.
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                if (maxItems > 1) putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, maxItems)
+                if (!includesVideos) type = "image/*"
+            }
+        } else {
+            Intent(Intent.ACTION_GET_CONTENT).apply {
+                type = if (includesVideos) "*/*" else "image/*"
+            }
+        }
         return intent
     }
 

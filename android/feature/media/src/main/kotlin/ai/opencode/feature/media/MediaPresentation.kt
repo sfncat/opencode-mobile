@@ -1556,6 +1556,8 @@ private fun StatusBarEffect(controller: MediaViewerController) {
  */
 @Composable
 internal fun MediaBackHandler(enabled: Boolean, onBack: () -> Unit) {
+    // The dispatcher needs API 33; older systems take Back themselves.
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     val activity = LocalContext.current.findActivity() ?: return
     val currentOnBack by rememberUpdatedState(onBack)
     DisposableEffect(activity, enabled) {
@@ -1580,6 +1582,8 @@ internal fun MediaPredictiveBackHandler(
     onInvoked: () -> Unit,
 ) {
     val activity = LocalContext.current.findActivity() ?: return
+    // The dispatcher needs API 33; older systems take Back themselves (no predictive animation there).
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     val currentOnStarted by rememberUpdatedState(onStarted)
     val currentOnProgressed by rememberUpdatedState(onProgressed)
     val currentOnCancelled by rememberUpdatedState(onCancelled)

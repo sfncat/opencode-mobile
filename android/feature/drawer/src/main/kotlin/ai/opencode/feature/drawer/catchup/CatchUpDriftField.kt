@@ -3,6 +3,8 @@ package ai.opencode.feature.drawer.catchup
 import ai.opencode.core.motion.rememberReduceMotion
 import ai.opencode.core.ui.OpenCodeTheme
 import android.graphics.RuntimeShader
+import android.os.Build
+import android.annotation.SuppressLint
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.WindowInsets
@@ -36,6 +38,7 @@ import kotlin.math.min
  * isn't resumed. Draw it edge to edge: the stage centre comes from the system-bar and cutout insets
  * plus the header and footer.
  */
+@SuppressLint("NewApi") // the shader is null below API 33, so this draw is unreachable there
 @Composable
 fun CatchUpDriftFieldView(isFinished: Boolean, modifier: Modifier = Modifier) {
     val isStill = rememberReduceMotion() || rememberTouchExplorationEnabled()
@@ -103,8 +106,10 @@ internal fun rememberTouchExplorationEnabled(): Boolean {
     return enabled
 }
 /** Owns the shader and its uniforms. */
+@SuppressLint("NewApi", "InlinedApi")
 internal class CatchUpDriftRenderer {
-    private val shader = RuntimeShader(SHADER)
+    // AGSL needs API 33+; older devices draw no field.
+    private val shader by lazy { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) RuntimeShader(SHADER) else null }
     private val startTime = clock()
 
     fun update(
@@ -120,6 +125,7 @@ internal class CatchUpDriftRenderer {
         safeBottomPx: Float,
     ): RuntimeShader? {
         if (widthPx < 1 || heightPx < 1 || scale <= 0) return null
+        val shader = shader ?: return null
         val widthPt = widthPx / scale
         val heightPt = heightPx / scale
         val cols = floor(widthPt / PITCH_PT)

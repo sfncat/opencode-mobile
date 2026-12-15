@@ -12,6 +12,7 @@ import androidx.core.graphics.createBitmap
 import android.graphics.BitmapShader
 import android.graphics.ColorSpace
 import android.graphics.RuntimeShader
+import android.os.Build
 import android.graphics.Shader
 import android.util.Half
 import androidx.compose.foundation.Canvas
@@ -165,6 +166,7 @@ object DotScopePalette {
  * packing run on Default. The mutex covers both, so frames never advance the simulation or reuse
  * its buffer concurrently.
  */
+@SuppressLint("NewApi", "InlinedApi", "HalfFloat")
 class DotScopeRenderer private constructor() {
     private var simulation = DotScopeSimulation()
     private var lastFrame: Double? = null
@@ -187,7 +189,10 @@ class DotScopeRenderer private constructor() {
     var isQuiet = false
         private set
 
-    private val shader = RuntimeShader(DotScopeShaders.dotScopeFragment)
+    // AGSL needs API 33+; older devices draw no scope.
+    private val shader by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) RuntimeShader(DotScopeShaders.dotScopeFragment) else null
+    }
     private var grid: DotScopeGrid? = null
     private var field = FloatArray(0)
     private var bitmap: Bitmap? = null
@@ -235,6 +240,7 @@ class DotScopeRenderer private constructor() {
         }
         return frameMutex.withLock {
             if (generation != clockGeneration) return@withLock false
+            val shader = shader ?: return@withLock false
             val grid = prepareGrid(pixelWidth, pixelHeight, scale) ?: return@withLock false
             val state = withContext(Dispatchers.Default) {
                 PerfTrace.section("dot_scope_compute") {
@@ -258,7 +264,7 @@ class DotScopeRenderer private constructor() {
                     shader.setInputBuffer("field", input)
                     publishedBitmap = bitmap
                 }
-                setUniforms(grid, mode, isDark, state)
+                setUniforms(shader, grid, mode, isDark, state)
                 if (brush == null) brush = ShaderBrush(shader)
             }
             true
@@ -328,7 +334,7 @@ class DotScopeRenderer private constructor() {
         buffer.rewind()
     }
 
-    private fun setUniforms(grid: DotScopeGrid, mode: DotScopeMode, isDark: Boolean, state: FrameState) {
+    private fun setUniforms(shader: RuntimeShader, grid: DotScopeGrid, mode: DotScopeMode, isDark: Boolean, state: FrameState) {
         val palette = DotScopePalette.pearlPalette(isDark)
         val isDictation: Boolean
         val window: FloatArray
@@ -368,6 +374,7 @@ class DotScopeRenderer private constructor() {
         fun prepare() {
             if (prepared) return
             prepared = true
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
             Thread { runCatching { RuntimeShader(DotScopeShaders.dotScopeFragment) } }.start()
         }
 

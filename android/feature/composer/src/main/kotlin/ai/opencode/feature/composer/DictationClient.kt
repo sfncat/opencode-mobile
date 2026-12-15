@@ -11,6 +11,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.os.Build
 import android.os.Bundle
@@ -492,6 +493,7 @@ private class SpeechSetup(private val context: Context) {
      * One shared resolution and install: every load joins the one under way. A
      * failure isn't kept, so a later attempt retries.
      */
+    @SuppressLint("NewApi") // support() answers null below API 33, so these are unreachable there
     private suspend fun setup(install: Boolean): Language = mutex.withLock {
         resolved?.let { return it }
         val onDevice = withContext(Dispatchers.Main) { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }
@@ -519,6 +521,8 @@ private class SpeechSetup(private val context: Context) {
 
     /** What the recognizer supports, or nil when it can't say (dictation then tries the current language). */
     private suspend fun support(onDevice: Boolean): RecognitionSupport? = withContext(Dispatchers.Main) {
+        // checkRecognitionSupport needs API 33; older devices answer nothing.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@withContext null
         val recognizer = if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context) else SpeechRecognizer.createSpeechRecognizer(context)
         try {
             suspendCancellableCoroutine { continuation ->
@@ -546,7 +550,10 @@ private class SpeechSetup(private val context: Context) {
         val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
         try {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                // Devices 31/32 have no trigger at all: skip it and let awaitInstalled decide.
+                null
+            } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 // Android 13 has no download listener: request it and let awaitInstalled poll.
                 recognizer.triggerModelDownload(intent)
                 null
@@ -564,6 +571,7 @@ private class SpeechSetup(private val context: Context) {
      * request and this polling by [INSTALL_WAIT]. False if no longer pending (declined or failed)
      * after [INSTALL_GRACE].
      */
+    @SuppressLint("NewApi") // support() answers null below API 33, so these are unreachable there
     private suspend fun awaitInstalled(language: String): Boolean {
         val started = SystemClock.uptimeMillis()
         while (true) {
@@ -655,12 +663,17 @@ private class LoadedSpeech(
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, read)
-            .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
-            .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
-            .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, TARGET.sampleRate)
-            // One session for the whole recording: it ends with the audio.
-            .putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
+            // The audio-source extras need API 33; older recognizers take the mic themselves.
+            .apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, read)
+                    putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+                    putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+                    putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, TARGET.sampleRate)
+                    // One session for the whole recording: it ends with the audio.
+                    putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
+                }
+            }
         recognizer.startListening(intent)
         input.connect(BufferConverter(format, TARGET), writer)
         return channel

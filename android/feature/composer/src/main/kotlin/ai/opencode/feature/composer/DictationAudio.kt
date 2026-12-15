@@ -19,6 +19,7 @@ import android.media.AudioPlaybackConfiguration
 import android.media.AudioRecord
 import android.media.AudioRecordingConfiguration
 import android.media.MediaRecorder
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -759,13 +760,14 @@ private class InertDictationAudioSession : DictationAudioSessionControlling {
 
 /** The live sources of [DictationAudioEvent]s. */
 private object LiveDictationAudioEvents {
-    private val callModes = setOf(
+    private val callModes = setOfNotNull(
         AudioManager.MODE_IN_CALL,
         AudioManager.MODE_IN_COMMUNICATION,
         AudioManager.MODE_RINGTONE,
-        AudioManager.MODE_CALL_SCREENING,
-        AudioManager.MODE_CALL_REDIRECT,
-        AudioManager.MODE_COMMUNICATION_REDIRECT,
+        // The redirect/screening modes need API 33; older devices never report them.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) AudioManager.MODE_CALL_SCREENING else null,
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) AudioManager.MODE_CALL_REDIRECT else null,
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) AudioManager.MODE_COMMUNICATION_REDIRECT else null,
     )
 
     fun isCallMode(mode: Int): Boolean = mode in callModes

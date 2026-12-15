@@ -10,6 +10,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -158,7 +159,12 @@ internal object LiveUpdateSystem {
             addAction(NotificationManager.ACTION_APP_BLOCK_STATE_CHANGED)
             addAction(NotificationManager.ACTION_NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED)
         }
-        context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        // RECEIVER_NOT_EXPORTED needs API 33; older systems keep a receiver private by default.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            context.registerReceiverLegacy(receiver, filter)
+        }
         awaitClose { context.unregisterReceiver(receiver) }
     }
 
@@ -173,4 +179,9 @@ internal object LiveUpdateSystem {
         lifecycle.addObserver(observer)
         awaitClose { lifecycle.removeObserver(observer) }
     }.flowOn(Dispatchers.Main.immediate)
+}
+
+@SuppressLint("UnspecifiedRegisterReceiverFlag") // pre-33 receivers are private by default
+private fun Context.registerReceiverLegacy(receiver: BroadcastReceiver, filter: IntentFilter) {
+    registerReceiver(receiver, filter)
 }

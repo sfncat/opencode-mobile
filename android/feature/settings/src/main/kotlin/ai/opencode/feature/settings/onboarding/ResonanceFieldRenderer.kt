@@ -5,6 +5,7 @@ import ai.opencode.core.tuning.TunableSpring
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RuntimeShader
+import android.annotation.SuppressLint
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -52,6 +53,7 @@ internal class ResonanceSpring(var value: Double) {
  * lattice, the ground shader paints behind it, the needles go in one batch of vertices, and the
  * mark shader draws over them. A plain object, used on the main thread.
  */
+@SuppressLint("NewApi", "InlinedApi")
 internal class ResonanceFieldRenderer {
     var isDark = true
     var reduceMotion = false
@@ -368,8 +370,8 @@ internal class ResonanceFieldRenderer {
      */
     fun draw(
         canvas: Canvas,
-        ground: RuntimeShader,
-        mark: RuntimeShader,
+        ground: RuntimeShader?,
+        mark: RuntimeShader?,
         scene: ResonanceFieldScene,
         now: Double,
         width: Float,
@@ -377,6 +379,8 @@ internal class ResonanceFieldRenderer {
         density: Float,
     ) {
         if (density <= 0f || width <= density || height <= density) return
+        val ground = ground ?: return
+        val mark = mark ?: return
         advance(scene, now)
         publishProbe()
         val w = width / density

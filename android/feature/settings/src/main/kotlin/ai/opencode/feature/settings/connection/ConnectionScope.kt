@@ -5,6 +5,8 @@ import ai.opencode.core.ui.OpenCodeTheme
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.RuntimeShader
+import android.os.Build
+import android.annotation.SuppressLint
 import android.graphics.Shader
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
@@ -131,6 +133,7 @@ internal data class ScopePalette(val main: ScopeColor, val mainCore: ScopeColor,
  * Rasterises the trace on the CPU each frame and draws the lit grid. A plain object owned by the
  * view (per-frame motion lives here, not in a reducer).
  */
+@SuppressLint("NewApi", "InlinedApi")
 internal class ConnectionScopeRenderer {
     companion object {
         /**
@@ -166,8 +169,11 @@ internal class ConnectionScopeRenderer {
     var highContrast = false
 
     private val raster = ConnectionTraceRaster()
-    private val shader = RuntimeShader(ConnectionScopeShaders.CONNECTION_SCOPE_FRAGMENT)
-    private val brush = ShaderBrush(shader)
+    // AGSL needs API 33+; older devices draw no scope.
+    private val shader by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) RuntimeShader(ConnectionScopeShaders.CONNECTION_SCOPE_FRAGMENT) else null
+    }
+    private val brush by lazy { shader?.let { ShaderBrush(it) } }
     private var grid: DotScopeGrid? = null
     /** Two fields, alternated per frame, so the render thread never reads one being written. */
     private var fields: List<Pair<Bitmap, BitmapShader>> = emptyList()
@@ -203,6 +209,8 @@ internal class ConnectionScopeRenderer {
     }
 
     fun draw(scope: DrawScope, monitor: ConnectionMonitor) {
+        val shader = shader ?: return
+        val brush = brush ?: return
         val grid = prepareGrid(scope) ?: return
         if (fields.isEmpty()) return
         val (bitmap, fieldShader) = fields[frameIndex]

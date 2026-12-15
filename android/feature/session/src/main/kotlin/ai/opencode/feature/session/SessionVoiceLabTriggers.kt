@@ -17,6 +17,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
+import android.annotation.SuppressLint
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 
@@ -59,8 +61,20 @@ internal fun SessionVoiceLabTriggers(store: StoreOf<SessionFeature.State, Sessio
             }
         }
         val filter = IntentFilter().apply { VoiceLabTrigger.entries.forEach { addAction(it.notification) } }
-        val registered = runCatching { context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED) }.isSuccess
+        // RECEIVER_EXPORTED needs API 33; older systems export receivers by default.
+        val registered = runCatching {
+            context.registerReceiverLab(receiver, filter)
+        }.isSuccess
         onDispose { if (registered) runCatching { context.unregisterReceiver(receiver) } }
+    }
+}
+
+@SuppressLint("UnspecifiedRegisterReceiverFlag") // pre-33 receivers are exported by default
+private fun Context.registerReceiverLab(receiver: BroadcastReceiver, filter: IntentFilter) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+    } else {
+        registerReceiver(receiver, filter)
     }
 }
 

@@ -2,6 +2,8 @@ package ai.opencode.feature.session.agentactivity
 
 import android.graphics.Paint
 import android.graphics.RuntimeShader
+import android.os.Build
+import android.annotation.SuppressLint
 
 /**
  * Single-pass analytical fragment shader for [AgentActivityOrb] (the activity glyph and the shell
@@ -22,6 +24,7 @@ import android.graphics.RuntimeShader
  * - `glowRGB`, `neutral`, `neutralCore`, `accent`, `accentCore`
  * - `cells[49]`: (light, fresh, accent, dotSize); dotSize 0 marks a cell outside the disc mask.
  */
+@SuppressLint("NewApi", "InlinedApi")
 object AgentActivityShaders {
     const val ACTIVITY_ORB_FIELD = """
 uniform float4 header0;
@@ -128,6 +131,8 @@ half4 main(float2 position) {
      * once; a recorded draw keeps the native shader it was recorded with, since every uniform
      * change makes a new native instance.
      */
-    val orbShader: RuntimeShader by lazy { RuntimeShader(ACTIVITY_ORB_FIELD) }
+    val orbShader: RuntimeShader? by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) RuntimeShader(ACTIVITY_ORB_FIELD) else null
+    }
     val orbPaint: Paint by lazy { Paint().apply { shader = orbShader } }
 }

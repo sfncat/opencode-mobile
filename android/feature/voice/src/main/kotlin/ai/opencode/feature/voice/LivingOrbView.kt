@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.ColorSpace
 import android.graphics.RuntimeShader
+import android.os.Build
 import android.graphics.Shader
 import android.util.Half
 import androidx.compose.foundation.Canvas
@@ -158,8 +159,12 @@ fun LivingOrbView(config: LivingOrbConfig, modifier: Modifier = Modifier, isHidd
  *
  * Android: the cell kernel runs on the CPU and its cells reach the shader as a half-float bitmap.
  */
+@SuppressLint("NewApi", "InlinedApi", "HalfFloat")
 class WispOrbRenderer private constructor() {
-    private val shader = RuntimeShader(WispOrbShaders.wispOrbFragment)
+    // AGSL needs API 33+; older devices draw no orb.
+    private val shader by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) RuntimeShader(WispOrbShaders.wispOrbFragment) else null
+    }
     private val sim = WispOrbSim()
     private var columns = 0
     /** Each cell's fast and slow phosphor for both voices, kept between frames. */
@@ -191,6 +196,7 @@ class WispOrbRenderer private constructor() {
     /** New buffers, every LED dark, only when the lattice changes. */
     private fun prepare(next: Int) {
         if (next == columns && bitmap != null) return
+        val shader = shader ?: return
         val count = max(1, next * next)
         phosphor = FloatArray(count * 4)
         cells = FloatArray(count * WispOrbCells.floatsPerCell)
@@ -206,6 +212,7 @@ class WispOrbRenderer private constructor() {
     /** Steps (or stills) the orb for the frame at [nowSeconds] and uploads it. */
     fun render(nowSeconds: Double, pixelWidth: Int, pixelHeight: Int, scale: Float): Boolean {
         if (pixelWidth < 1 || pixelHeight < 1 || scale <= 0f) return false
+        val shader = shader ?: return false
         val tuning = tuning.clamped()
         prepare(tuning.columns)
         val dt = AnimationTimeScale.shared.scaledDelta(max(0.0, min(0.05, nowSeconds - (last ?: nowSeconds))))

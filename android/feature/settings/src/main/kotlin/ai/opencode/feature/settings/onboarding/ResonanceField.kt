@@ -6,6 +6,8 @@ import ai.opencode.core.haptics.HapticsClient
 import ai.opencode.core.motion.rememberReduceMotion
 import ai.opencode.core.ui.OpenCodeTheme
 import android.graphics.RuntimeShader
+import android.os.Build
+import android.annotation.SuppressLint
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Spacer
@@ -290,6 +292,7 @@ internal class ResonanceFieldProbe(
  * the screen isn't resumed; under Reduce Motion time stops and drawing stops once settled, while
  * a touch still wakes it. Over the camera only the needles draw.
  */
+@SuppressLint("NewApi", "InlinedApi")
 @Composable
 fun ResonanceFieldView(scene: ResonanceFieldScene, input: ResonanceFieldInput, modifier: Modifier = Modifier) {
     val reduceMotion = rememberReduceMotion()
@@ -329,8 +332,9 @@ fun ResonanceFieldView(scene: ResonanceFieldScene, input: ResonanceFieldInput, m
             .fillMaxSize()
             .clearAndSetSemantics { }
             .drawWithCache {
-                val ground = RuntimeShader(ResonanceGroundShaderSource)
-                val mark = RuntimeShader(ResonanceMarkShaderSource)
+                // AGSL needs API 33+; older devices draw no field.
+                val ground = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) RuntimeShader(ResonanceGroundShaderSource) else null
+                val mark = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) RuntimeShader(ResonanceMarkShaderSource) else null
                 onDrawBehind {
                     val nanos = frameNanos.longValue
                     renderer.isDark = currentDark

@@ -21,6 +21,7 @@ import ai.opencode.feature.transcript.R as TranscriptR
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.Build
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.compose.animation.AnimatedVisibility
@@ -293,6 +294,8 @@ private fun CommentField(field: TextFieldState, saved: String, onSave: () -> Uni
 // In the composer's window the keys hear back first; overlay priority takes it before them.
 @Composable
 private fun CommentPanelBackHandler(enabled: Boolean, onBack: () -> Unit) {
+    // The dispatcher needs API 33; older systems take Back themselves.
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     val activity = LocalContext.current.findActivity() ?: return
     val currentOnBack by rememberUpdatedState(onBack)
     DisposableEffect(activity, enabled) {

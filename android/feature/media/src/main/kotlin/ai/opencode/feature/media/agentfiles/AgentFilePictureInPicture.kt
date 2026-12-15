@@ -1,6 +1,7 @@
 package ai.opencode.feature.media
 
 import ai.opencode.core.log.AppLog
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.PendingIntent
 import android.app.PictureInPictureParams
@@ -11,6 +12,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.os.Build
 import android.graphics.drawable.Icon
 import android.util.Rational
 import androidx.activity.ComponentActivity
@@ -87,7 +89,12 @@ internal class AgentFilePictureInPicture(private val activity: ComponentActivity
     fun attach() {
         player.addListener(listener)
         activity.addOnPictureInPictureModeChangedListener(modeListener)
-        activity.registerReceiver(receiver, IntentFilter(action), Context.RECEIVER_NOT_EXPORTED)
+        // RECEIVER_NOT_EXPORTED needs API 33; older systems keep a receiver private by default.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            activity.registerReceiver(receiver, IntentFilter(action), Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            activity.registerReceiverLegacy(receiver, action)
+        }
         update()
     }
 
@@ -174,6 +181,11 @@ internal fun rememberAgentFilePictureInPicture(player: Player, isAudio: Boolean)
         onDispose { pip.detach() }
     }
     return pip
+}
+
+@SuppressLint("UnspecifiedRegisterReceiverFlag") // pre-33 receivers are private by default
+internal fun Context.registerReceiverLegacy(receiver: BroadcastReceiver, action: String) {
+    registerReceiver(receiver, IntentFilter(action))
 }
 
 private tailrec fun Context.findComponentActivity(): ComponentActivity? = when (this) {
