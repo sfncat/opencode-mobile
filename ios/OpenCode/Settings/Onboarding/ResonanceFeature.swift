@@ -17,6 +17,8 @@ struct ResonanceFeature {
     /// The onboarding appeared with no saved server: it leads until its first
     /// pairing lands and the connected beat has shown over the app.
     var isFirstRun = false
+    /// Opened explicitly to add another server when saved servers already exist.
+    var isPresented = false
     /// The view is on screen.
     var isShowing = false
     var mode = Mode.desktop
@@ -41,6 +43,19 @@ struct ResonanceFeature {
     var landing = Landing.none
     /// The computer the landing is for, named in the connected announcement.
     var landedName: String?
+    /// Saved server IDs and install history before this onboarding attempt persisted
+    /// a server on health check, so cancelling before landing can undo that save.
+    var priorServerIDs: Set<String>?
+    var priorInstallHistory: InstallHistory?
+    /// Persistence IDs persisted by this onboarding flow itself, so cancelling
+    /// never deletes a server saved concurrently by another window.
+    var savedServerIDs: Set<String> = []
+    /// Last-used server persistence ID before this onboarding attempt persisted a
+    /// server, so rollback restores `savedServer` only when that entry was replaced.
+    var priorSavedServerID: String?
+    /// Prior saved servers replaced by this onboarding flow (same URL under a new
+    /// username or address set), restored on rollback unless another window took over.
+    var supersededServers: [OpenCodeServer] = []
   }
 
   /// Where OpenCode runs on the computer: which steps the page lists.
@@ -75,6 +90,8 @@ struct ResonanceFeature {
     case tryAgain
     /// The failure's Cancel: back to the onboarding.
     case backToOnboarding
+    /// Dismisses the Add Server flow back to existing servers or Home.
+    case dismiss
   }
 
   enum Action: Equatable {
@@ -101,6 +118,7 @@ struct ResonanceFeature {
     case cancelPairingTapped
     case tryAgainTapped
     case failureCancelTapped
+    case dismissTapped
     /// From `AppFeature`: a pairing or connection started while the onboarding shows.
     case pairingBegan
     case pairingMinimumElapsed
@@ -132,10 +150,16 @@ struct ResonanceFeature {
         // Nothing it held carries on unseen: a lock can't pair, a landing can't withhold the app.
         state.isShowing = false
         state.isFirstRun = false
+        state.isPresented = false
         state.lockedCode = nil
         state.isManualOpen = false
         state.landing = .none
         state.landedName = nil
+        state.priorServerIDs = nil
+        state.priorInstallHistory = nil
+        state.savedServerIDs = []
+        state.priorSavedServerID = nil
+        state.supersededServers = []
         return .merge(
           .cancel(id: CancelID.lock), .cancel(id: CancelID.pasted),
           .cancel(id: CancelID.camera), .cancel(id: CancelID.landing)
@@ -249,6 +273,22 @@ struct ResonanceFeature {
       case .failureCancelTapped:
         return .send(.delegate(.backToOnboarding))
 
+      case .dismissTapped:
+        state.isPresented = false
+        state.isManualOpen = false
+        state.manualProblem = nil
+        state.manualAttempt = false
+        state.lockedCode = nil
+        state.retryLink = nil
+        state.retryArrival = nil
+        state.landing = .none
+        state.landedName = nil
+        return .merge(
+          .cancel(id: CancelID.lock), .cancel(id: CancelID.pasted),
+          .cancel(id: CancelID.camera), .cancel(id: CancelID.landing),
+          .send(.delegate(.dismiss))
+        )
+
       case .pairingBegan:
         // A deep link can start it over the sheet or a code's lock: Pairing replaces both.
         state.landing = .pairing(minimumMet: false, homeReady: false)
@@ -286,9 +326,15 @@ struct ResonanceFeature {
         state.landing = .none
         state.landedName = nil
         state.isFirstRun = false
+        state.isPresented = false
         state.retryLink = nil
         state.retryArrival = nil
         state.manualAttempt = false
+        state.priorServerIDs = nil
+        state.priorInstallHistory = nil
+        state.savedServerIDs = []
+        state.priorSavedServerID = nil
+        state.supersededServers = []
         return .none
 
       case .delegate:

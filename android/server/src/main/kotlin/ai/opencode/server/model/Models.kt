@@ -183,8 +183,14 @@ object ModelVariant {
 
     fun label(id: String): String = when (id) {
         "none" -> localized(R.string.server_model_variant_off)
+        "minimal" -> localized(R.string.server_model_variant_minimal)
+        "low" -> localized(R.string.server_model_variant_low)
+        "medium" -> localized(R.string.server_model_variant_medium)
+        "high" -> localized(R.string.server_model_variant_high)
         "xhigh" -> localized(R.string.server_model_variant_extra_high)
         "max" -> localized(R.string.server_model_variant_max)
+        "ultra" -> localized(R.string.server_model_variant_ultra)
+        "thinking" -> localized(R.string.server_model_variant_thinking)
         else -> id.take(1).uppercase() + id.drop(1)
     }
 
@@ -362,6 +368,8 @@ data class OpenCodeHomeSnapshot(
     val activeSessionParents: Map<String, String>? = null,
     /** The cursor of the page after `sessions`; null at the end of the list. */
     val nextCursor: String? = null,
+    /** The folder the server was started in, where Start In's Default Directory starts. */
+    val defaultDirectory: String? = null,
 )
 
 /** One page of root, unarchived sessions, newest first (`GET /api/session`). */

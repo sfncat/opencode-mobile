@@ -122,6 +122,7 @@
     <string name="server_error_event_stream_http">Ҷараёни рӯйдодҳо HTTP %1$d баргардонд.</string>
     <string name="server_error_event_stream_oversized_frame">Ҷараёни рӯйдодҳо чорчӯбаи аз ҳад калон фиристод.</string>
     <string name="server_error_response_too_large">Ҷавоби сервер барои ин дастгоҳ хеле калон аст.</string>
+    <string name="server_error_message_too_large">Ин паём барои фиристодан аз ин дастгоҳ хеле калон аст.</string>
     <string name="server_error_event_stream_ended">Ҷараёни рӯйдодҳо анҷом ёфт.</string>
     <string name="server_error_event_stream_server_failure">Ҷараёни рӯйдодҳо аз хатои сервер хабар дод.</string>
     <string name="server_tool_failed">Абзор ноком шуд</string>
@@ -199,9 +200,17 @@
     <string name="server_model_visibility_only_show">Танҳо интихобшудаҳоро нишон диҳед</string>
 
     <!-- Models.kt -->
+    <!-- A model's thinking levels, lowest first, as picked in the model picker. -->
     <string name="server_model_variant_off">Хомӯш</string>
+    <string name="server_model_variant_minimal">Минималӣ</string>
+    <string name="server_model_variant_low">Паст</string>
+    <string name="server_model_variant_medium">Миёна</string>
+    <string name="server_model_variant_high">Баланд</string>
     <string name="server_model_variant_extra_high">Хеле баланд</string>
     <string name="server_model_variant_max">Ҳадди аксар</string>
+    <string name="server_model_variant_ultra">Ултра</string>
+    <!-- Thinking switched on, for a model with no levels: the opposite of Off. -->
+    <string name="server_model_variant_thinking">Андешаронӣ</string>
     <string name="server_delivery_steering">Роҳнамоӣ</string>
     <string name="server_delivery_queued">Дар навбат</string>
 </resources>

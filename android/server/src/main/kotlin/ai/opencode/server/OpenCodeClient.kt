@@ -21,6 +21,7 @@ import ai.opencode.server.live.requestCompleteIntegrationOAuth
 import ai.opencode.server.live.requestConnectIntegrationKey
 import ai.opencode.server.live.requestContextUsage
 import ai.opencode.server.live.requestCreateSession
+import ai.opencode.server.live.requestDefaultDirectory
 import ai.opencode.server.live.requestDeleteSession
 import ai.opencode.server.live.requestExportSession
 import ai.opencode.server.live.requestFamilyPendingRequests
@@ -96,6 +97,7 @@ import ai.opencode.server.model.OpenCodeDelivery
 import ai.opencode.server.model.OpenCodeDirectoryListing
 import ai.opencode.server.model.OpenCodeFileReference
 import ai.opencode.server.model.OpenCodeFormValue
+import ai.opencode.server.model.OpenCodeGeneration
 import ai.opencode.server.model.OpenCodeHomeSnapshot
 import ai.opencode.server.model.OpenCodeIntegration
 import ai.opencode.server.model.OpenCodeModelCatalog
@@ -191,6 +193,8 @@ data class OpenCodeClient(
     val modelCatalog: suspend (server: OpenCodeServer, directory: String?) -> OpenCodeModelCatalog,
     /** The folders in one directory on the server (its default folder when `path` is null). Never location-scoped. */
     val listDirectory: suspend (server: OpenCodeServer, path: String?) -> OpenCodeDirectoryListing,
+    /** The folder the server was started in (`GET /api/location`); null when it doesn't say. */
+    val defaultDirectory: suspend (server: OpenCodeServer) -> String?,
     val switchModel: suspend (server: OpenCodeServer, sessionID: String, model: OpenCodeModelRef) -> Unit,
     val familyPendingRequests: suspend (server: OpenCodeServer, sessionIDs: List<String>, directory: String) -> OpenCodePendingRequests,
     val pendingInputs: suspend (server: OpenCodeServer, sessionID: String) -> List<OpenCodePendingInput>,
@@ -211,8 +215,8 @@ data class OpenCodeClient(
     val cancelJob: suspend (server: OpenCodeServer, jobID: String) -> Unit,
     /** The session's goal, or null without one (`POST /api/rpc/opencode.goal/get`). Location-scoped: pass the session's directory. */
     val goal: suspend (server: OpenCodeServer, directory: String, sessionID: String) -> OpenCodeGoal?,
-    /** A model's answer to [prompt] from what the session holds, which it leaves as it was (`POST /api/session/:id/generate`). */
-    val generate: suspend (server: OpenCodeServer, sessionID: String, prompt: String) -> String,
+    /** A model's answer to [prompt] from what the session holds, which it leaves as it was. */
+    val generate: suspend (server: OpenCodeServer, sessionID: String, prompt: OpenCodeGeneration) -> String,
     /** One shell's status, including exited ones the server still retains. */
     val shell: suspend (server: OpenCodeServer, directory: String, shellID: String) -> OpenCodeShell,
     val shellOutput: suspend (server: OpenCodeServer, directory: String, shellID: String, cursor: Int, limit: Int) -> OpenCodeShellOutputPage,
@@ -278,6 +282,8 @@ data class OpenCodeClient(
     val switchAgent: suspend (server: OpenCodeServer, sessionID: String, agent: String) -> Unit,
     /** Slash commands available in `directory` (`GET /api/command`). */
     val commands: suspend (server: OpenCodeServer, directory: String?) -> List<OpenCodeAutocompleteCommand>,
+    /** Files and folders for the composer's @ picker. */
+    val findMentionPaths: suspend (server: OpenCodeServer, directory: String, query: String, limit: Int) -> List<OpenCodeAutocompleteFile>,
     /** Files matching `query` in `directory` (`GET /api/fs/find`). */
     val findFiles: suspend (server: OpenCodeServer, directory: String, query: String, limit: Int) -> List<OpenCodeAutocompleteFile>,
     /** Root, unarchived sessions to @-mention, newest first. */
@@ -363,6 +369,7 @@ data class OpenCodeClient(
             sessionFamily = ::requestSessionFamily,
             modelCatalog = ::requestModelCatalog,
             listDirectory = ::requestListDirectory,
+            defaultDirectory = ::requestDefaultDirectory,
             switchModel = ::requestSwitchModel,
             familyPendingRequests = ::requestFamilyPendingRequests,
             pendingInputs = ::requestPendingInputs,
@@ -417,7 +424,8 @@ data class OpenCodeClient(
             primaryAgents = ::requestPrimaryAgents,
             switchAgent = ::requestSwitchAgent,
             commands = ::requestCommands,
-            findFiles = ::requestFindFiles,
+            findMentionPaths = { server, directory, query, limit -> requestFindFiles(server, directory, query, limit, filesOnly = false) },
+            findFiles = { server, directory, query, limit -> requestFindFiles(server, directory, query, limit, filesOnly = true) },
             mentionSessions = ::requestMentionSessions,
             sendCommand = ::requestSendCommand,
             cachedMarkdownImage = { dependency(MarkdownImageCache).image("markdown:$it") },
@@ -461,6 +469,7 @@ data class OpenCodeClient(
                     sessionFamily = { _, _ -> unimplemented("sessionFamily") },
                     modelCatalog = { _, _ -> unimplemented("modelCatalog") },
                     listDirectory = { _, _ -> unimplemented("listDirectory") },
+                    defaultDirectory = { null },
                     switchModel = { _, _, _ -> unimplemented("switchModel") },
                     familyPendingRequests = { _, _, _ -> unimplemented("familyPendingRequests") },
                     pendingInputs = { _, _ -> unimplemented("pendingInputs") },
@@ -515,6 +524,7 @@ data class OpenCodeClient(
                     primaryAgents = { _, _ -> emptyList() },
                     switchAgent = { _, _, _ -> },
                     commands = { _, _ -> emptyList() },
+                    findMentionPaths = { _, _, _, _ -> emptyList() },
                     findFiles = { _, _, _, _ -> emptyList() },
                     mentionSessions = { _, _, _ -> emptyList() },
                     sendCommand = { _, _, _, _, _, _ -> },

@@ -128,6 +128,7 @@
     <string name="server_error_event_stream_http">El flujo de eventos devolvió HTTP %1$d.</string>
     <string name="server_error_event_stream_oversized_frame">El flujo de eventos envió una trama demasiado grande.</string>
     <string name="server_error_response_too_large">La respuesta del servidor es demasiado grande para este dispositivo.</string>
+    <string name="server_error_message_too_large">Este mensaje es demasiado grande para enviarlo desde este dispositivo.</string>
     <string name="server_error_event_stream_ended">El flujo de eventos finalizó.</string>
     <string name="server_error_event_stream_server_failure">El flujo de eventos notificó un fallo del servidor.</string>
     <string name="server_tool_failed">La herramienta falló</string>
@@ -212,9 +213,17 @@
     <string name="server_model_visibility_only_show">Mostrar solo seleccionados</string>
 
     <!-- Models.kt -->
+    <!-- A model's thinking levels, lowest first, as picked in the model picker. -->
     <string name="server_model_variant_off">Desactivado</string>
+    <string name="server_model_variant_minimal">Mínimo</string>
+    <string name="server_model_variant_low">Bajo</string>
+    <string name="server_model_variant_medium">Medio</string>
+    <string name="server_model_variant_high">Alto</string>
     <string name="server_model_variant_extra_high">Muy alto</string>
     <string name="server_model_variant_max">Máximo</string>
+    <string name="server_model_variant_ultra">Ultra</string>
+    <!-- Thinking switched on, for a model with no levels: the opposite of Off. -->
+    <string name="server_model_variant_thinking">Razonamiento</string>
     <string name="server_delivery_steering">Orientación</string>
     <string name="server_delivery_queued">En cola</string>
 </resources>

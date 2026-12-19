@@ -2,7 +2,8 @@
 
 Lowers the Android app's floor from API 33 (Android 13) to API 31 (Android 12) so devices
 running Android 12/12L can install and use the app. Built and lint-verified on 2026-12-14;
-merge notes for bringing it back into `dev` are at the bottom.
+re-synced with `dev` at `a25a2dfc` on 2026-12-19. Merge notes for bringing it back into `dev`
+are at the bottom.
 
 ## What changed
 
@@ -69,15 +70,25 @@ machinery whose entry guards lint can't see through.
 
 ## Verification
 
-- `./gradlew lintDebug` passes on every module (`lint.abortOnError = true`).
+- `./gradlew lintDebug` passes on every module (`lint.abortOnError = true`): 0 error-severity
+  issues across all 12 lint reports after the 2026-12-19 sync.
 - `./gradlew :app:assembleDebug` produces `app/build/outputs/apk/debug/app-debug.apk`.
-- Unit tests: 136 run, 2 fail (`TraceTests`-based diagnostics tests) — pre-existing on `dev`,
-  reproduced on a clean tree; unrelated to this change.
+- Unit tests after the 2026-12-19 sync: 7 failing tests, all reproduced on a clean `dev`
+  checkout at `a25a2dfc` on the same Windows machine, so none come from this branch:
+  `DiagnosticsJournalTests`, `DiagnosticsPrivacyTests`, `TraceUploadsTests` (journal
+  rotation/handoff), `NewSessionDraftTests` (expects `/Users`, gets `\Users` from
+  `Path.normalize`), `SharedImageEncoderTests`, and two `VoiceCallLogLiveTests` (file
+  protection/flush timing). They pass on `dev`'s macOS CI.
 
 ## Merge notes (back into `dev`)
 
-1. This branch is based on `dev` at `acb37b6`; rebase onto current `dev` before merging — later
-   `dev` commits touching the same files (shader/voice/settings modules) will conflict.
+1. This branch is based on `dev` at `acb37b6`; the 2026-12-19 sync merged `dev` at `a25a2dfc`
+   into it. Two conflicts, both mechanical: `HapticsClient.kt` (dev's `tracer`/`touch` fields
+   against the API-33 guard in `playGrain` — kept dev's `tracer`, kept the guard, dropped the
+   now-unused `touch`) and `ComposerFileImport.kt` (imports only — unioned). Every guard line
+   from `6a50a4b` was checked to still be present after the merge. Before merging into `dev`,
+   rebase onto current `dev` again — later `dev` commits touching the same files
+   (shader/voice/settings modules) will conflict.
 2. Raising `MIN_SDK` back to 33 would let every guard be deleted; if that's ever done, delete the
    guards in reverse of the table above and drop the `@SuppressLint`s.
 3. `TARGET_SDK` can be raised independently (e.g. back to 37) without touching `minSdk`; do that

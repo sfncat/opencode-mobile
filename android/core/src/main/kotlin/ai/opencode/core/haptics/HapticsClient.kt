@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
+import java.util.concurrent.Executors
 
 /**
  * Every haptic the app plays, named by what it means. Answer the press, not the animation;
@@ -136,10 +137,15 @@ internal class LiveHaptics(context: Context) {
     private fun trace(kind: String) {
         if (!DiagnosticsRecorder.shared.isEnabled && !LabMarks.isEnabled) return
         val active = isActive()
-        val audio = runCatching { AudioSessionHaptics.current(context) }.getOrNull() ?: return
-        LabMarks.mark(AudioSessionHaptics.traceLine(kind, appActive = active, callActive = AudioSessionHaptics.isCallActive(), audio = audio))
+        val callActive = AudioSessionHaptics.isCallActive()
+        val dictating = AudioSessionHaptics.isDictating()
+        tracer.execute {
+            val audio = runCatching { AudioSessionHaptics.current(context, dictating) }.getOrNull() ?: return@execute
+            LabMarks.mark(AudioSessionHaptics.traceLine(kind, appActive = active, callActive = callActive, audio = audio))
+        }
     }
 
+    private val tracer = Executors.newSingleThreadExecutor { Thread(it, "haptics-trace").apply { isDaemon = true } }
     private val grainEffects = arrayOfNulls<VibrationEffect>(FieldGrain.Kind.entries.size * FieldGrain.LEVELS)
 
     /** One field grain: a single primitive on touch attributes, or nothing without primitive support. */
@@ -223,7 +229,7 @@ object AudioSessionHaptics {
     /** Whether a voice call holds the audio; set by the voice feature. */
     @Volatile var isCallActive: () -> Boolean = { false }
 
-    fun current(context: Context): AudioState {
+    fun current(context: Context, dictating: Boolean): AudioState {
         val audio = context.getSystemService(AudioManager::class.java)
         val mode = when (audio?.mode) {
             AudioManager.MODE_NORMAL -> "Normal"
@@ -234,7 +240,7 @@ object AudioSessionHaptics {
             null -> "-"
             else -> audio.mode.toString()
         }
-        return AudioState(category = "-", mode = mode, allowsHaptics = true, dictating = isDictating(), otherAudio = audio?.isMusicActive == true)
+        return AudioState(category = "-", mode = mode, allowsHaptics = true, dictating = dictating, otherAudio = audio?.isMusicActive == true)
     }
 
     /**

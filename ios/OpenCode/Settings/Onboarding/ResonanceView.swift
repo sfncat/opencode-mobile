@@ -96,11 +96,10 @@ struct ResonanceView: View {
             onPaste: { store.send(.resonance(.manualPasteTapped)) },
             onConnect: { store.send(.resonance(.connectTapped)) }
           )
-          .transition(sheetTransition(height: geometry.size.height - (
-            dynamicTypeSize.isAccessibilitySize
-              ? geometry.top + ResonanceGeometry.accessibleBand
-              : geometry.bottomAnchored(372)
-          )))
+          .transition(sheetTransition(height: max(0, geometry.size.height - ResonanceManualSheet.sheetTop(
+            for: geometry,
+            isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
+          ))))
         }
 
         if let deepLink = screen.deepLink {
@@ -162,13 +161,15 @@ struct ResonanceView: View {
     case .onboarding:
       ResonanceOnboardingPage(
         mode: screen.mode,
+        canDismiss: screen.canDismiss,
         geometry: geometry,
         palette: palette,
         measuredTitleTop: $titleTop,
         onMode: { store.send(.resonance(.modeTapped($0))) },
         onScan: { store.send(.resonance(.scanTapped)) },
         onAddManually: { store.send(.resonance(.addManuallyTapped)) },
-        onCopyCommand: { store.send(.copyTextTapped("opencode pair --remote")) }
+        onCopyCommand: { store.send(.copyTextTapped("opencode pair --remote")) },
+        onDismiss: { store.send(.resonance(.dismissTapped)) }
       )
     case .scan:
       ResonanceScanPage(
@@ -268,6 +269,7 @@ struct ResonanceView: View {
 /// larger Dynamic Type raises the title, which the field then clears.
 private struct ResonanceOnboardingPage: View {
   let mode: ResonanceFeature.Mode
+  let canDismiss: Bool
   let geometry: ResonanceGeometry
   let palette: ResonancePalette
   @Binding var measuredTitleTop: CGFloat?
@@ -275,6 +277,7 @@ private struct ResonanceOnboardingPage: View {
   let onScan: () -> Void
   let onAddManually: () -> Void
   let onCopyCommand: () -> Void
+  let onDismiss: () -> Void
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -286,18 +289,32 @@ private struct ResonanceOnboardingPage: View {
   var body: some View {
     if dynamicTypeSize.isAccessibilitySize {
       ResonanceAccessibleFlow(geometry: geometry) {
-        EmptyView()
+        if canDismiss {
+          HStack(spacing: 0) {
+            ResonanceGlassButton("Cancel", height: 34, palette: palette, action: onDismiss)
+            Spacer(minLength: 0)
+          }
+        }
       } content: {
         column
       } actions: {
         actions
       }
     } else {
-      ZStack(alignment: .bottom) {
+      ZStack(alignment: .top) {
         column
           .frame(maxHeight: .infinity, alignment: .bottom)
           .padding(.bottom, Self.stepsBottom)
         ResonanceActions(bottom: 28) { actions }
+        if canDismiss {
+          HStack(spacing: 0) {
+            ResonanceGlassButton("Cancel", height: 34, palette: palette, action: onDismiss)
+            Spacer(minLength: 0)
+          }
+          .padding(.horizontal, 16)
+          .frame(height: 44)
+          .offset(y: geometry.top)
+        }
       }
       .frame(maxWidth: 390)
       .frame(maxWidth: .infinity)
@@ -349,7 +366,7 @@ private struct ResonanceOnboardingPage: View {
       desktopSteps(shown: mode == .desktop)
       cliSteps(shown: mode == .cli)
     }
-    .modifier(StepsBlock(isAccessibilitySize: dynamicTypeSize.isAccessibilitySize))
+    .modifier(StepsBlock(allowsExpansion: dynamicTypeSize > .large))
     .animation(ResonanceTunables.steps.animation(reduceMotion: reduceMotion), value: mode)
   }
 
@@ -422,13 +439,13 @@ private struct ResonanceOnboardingPage: View {
   }
 }
 
-/// The 100 pt steps block, centred at the lists' own width; under accessibility
-/// text sizes the lists wrap to the column instead and the block grows.
+/// The 100 pt steps block, centred at the lists' own width; at Dynamic Type
+/// sizes above `.large` the lists wrap to the column instead and the block grows.
 private struct StepsBlock: ViewModifier {
-  let isAccessibilitySize: Bool
+  let allowsExpansion: Bool
 
   func body(content: Content) -> some View {
-    if isAccessibilitySize {
+    if allowsExpansion {
       content
         .frame(maxWidth: .infinity, minHeight: 100, alignment: .leading)
     } else {
